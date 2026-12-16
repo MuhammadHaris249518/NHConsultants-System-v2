@@ -11,5 +11,5 @@ if exist "%APPDIR%" (
   rmdir /S /Q "%APPDIR%"
 )
 
-echo NHEC application files removed. D:\NHEC_Data and D:\NHEC_Backup were preserved.
+echo NHEC application files removed. C:\NHEC\Data and C:\NHEC\Backup were preserved.
 endlocal

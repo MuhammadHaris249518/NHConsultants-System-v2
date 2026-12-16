@@ -6,14 +6,14 @@
 2. Right-click `install.bat` and run as administrator.
 3. Confirm the page opens at `http://localhost:4780`.
 
-The service stores application data under `D:\NHEC_Data` and backups under `D:\NHEC_Backup` by default.
+The service stores application data under `C:\NHEC\Data` and backups under `C:\NHEC\Backup` by default.
 
 ## Pre-install requirements
 
 - Windows 10 or 11
 - `C:\NHEC\app` application folder
-- `D:\NHEC_Data` data folder, or edit `config.json`
-- `D:\NHEC_Backup` backup folder, or edit `config.json`
+- `C:\NHEC\Data` data folder, or edit `config.json`
+- `C:\NHEC\Backup` backup folder, or edit `config.json`
 - Administrator access
 
 ## Update
@@ -27,9 +27,9 @@ The service stores application data under `D:\NHEC_Data` and backups under `D:\N
 ## Restore
 
 1. Stop the NHEC service.
-2. Copy the selected backup database from `D:\NHEC_Backup` to a temporary location.
+2. Copy the selected backup database from `C:\NHEC\Backup` to a temporary location.
 3. Run `deploy\restore-test.ps1 -BackupFile <path>` on the delivery PC.
-4. Back up the current `D:\NHEC_Data\db\app.db`.
+4. Back up the current `C:\NHEC\Data\db\app.db`.
 5. Replace `app.db` only after the restore-test reports success.
 6. Start the service and open the app.
 

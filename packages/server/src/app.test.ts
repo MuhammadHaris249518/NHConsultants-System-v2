@@ -146,6 +146,13 @@ describe("server app", () => {
       headers: { cookie: `${memberCookie?.name}=${memberCookie?.value}` },
     });
     expect(memberAdminPage.statusCode).toBe(403);
+    const memberAssignmentUpdate = await app.inject({
+      method: "PUT",
+      url: "/api/users/1/assignments",
+      headers: { cookie: `${memberCookie?.name}=${memberCookie?.value}` },
+      payload: { studentIds: [] },
+    });
+    expect(memberAssignmentUpdate.statusCode).toBe(403);
 
     await app.close();
     db.close();
@@ -217,6 +224,95 @@ describe("server app", () => {
     });
     expect(conflict.statusCode).toBe(409);
     expect(conflict.json().current.version).toBe(2);
+
+    await app.close();
+    db.close();
+  });
+
+  it("assigns students to a member and unassigns students removed from the selection", async () => {
+    const webDir = fs.mkdtempSync(path.join(os.tmpdir(), "nhec-web-"));
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "nhec-data-"));
+    const config: AppConfig = {
+      host: "127.0.0.1",
+      port: 4780,
+      dataDir,
+      backupDir: fs.mkdtempSync(path.join(os.tmpdir(), "nhec-backup-")),
+      logLevel: "info",
+    };
+    const db = openDatabase(dataDir);
+    runMigrations(db, path.resolve("src/db/migrations"));
+    const app = buildApp({ config, webDir, logger: () => undefined, db });
+
+    const setup = await app.inject({
+      method: "POST",
+      url: "/api/setup",
+      payload: {
+        username: "admin",
+        displayName: "System Administrator",
+        password: "A-strong-password-123",
+      },
+    });
+    const adminCookie = setup.cookies.find((item) => item.name === "nhec_session");
+    const headers = { cookie: `${adminCookie?.name}=${adminCookie?.value}` };
+
+    const memberResponse = await app.inject({
+      method: "POST",
+      url: "/api/users",
+      headers,
+      payload: {
+        username: "member",
+        displayName: "Staff Member",
+        password: "Member-password-123",
+        role: "member",
+      },
+    });
+    const memberId = memberResponse.json().user.id as number;
+
+    const firstStudent = await app.inject({
+      method: "POST",
+      url: "/api/students",
+      headers,
+      payload: { level: "bachelor_diploma", data: { full_name: "First Student" } },
+    });
+    const secondStudent = await app.inject({
+      method: "POST",
+      url: "/api/students",
+      headers,
+      payload: { level: "master_phd", data: { full_name: "Second Student" } },
+    });
+    const firstStudentId = firstStudent.json().student.id as number;
+    const secondStudentId = secondStudent.json().student.id as number;
+
+    const assigned = await app.inject({
+      method: "PUT",
+      url: `/api/users/${memberId}/assignments`,
+      headers,
+      payload: { studentIds: [firstStudentId, secondStudentId] },
+    });
+    expect(assigned.statusCode).toBe(200);
+    expect(assigned.json().assignedStudentIds).toEqual([firstStudentId, secondStudentId]);
+
+    const invalidAssignment = await app.inject({
+      method: "PUT",
+      url: `/api/users/${memberId}/assignments`,
+      headers,
+      payload: { studentIds: [999999] },
+    });
+    expect(invalidAssignment.statusCode).toBe(400);
+
+    const replaced = await app.inject({
+      method: "PUT",
+      url: `/api/users/${memberId}/assignments`,
+      headers,
+      payload: { studentIds: [secondStudentId] },
+    });
+    expect(replaced.statusCode).toBe(200);
+
+    const students = await app.inject({ method: "GET", url: "/api/students", headers });
+    expect(students.json().students).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: firstStudentId, assignedMember: null }),
+      expect.objectContaining({ id: secondStudentId, assignedMember: memberId }),
+    ]));
 
     await app.close();
     db.close();

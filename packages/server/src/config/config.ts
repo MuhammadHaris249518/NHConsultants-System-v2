@@ -39,8 +39,8 @@ export function loadConfig(appDir: string): AppConfig {
   const port = typeof raw.port === "number" && Number.isInteger(raw.port) && raw.port > 0 && raw.port < 65536
     ? raw.port
     : 4780;
-  const dataDir = absoluteFromApp(typeof raw.dataDir === "string" ? raw.dataDir : "D:\\NHEC_Data");
-  const backupDir = absoluteFromApp(typeof raw.backupDir === "string" ? raw.backupDir : "D:\\NHEC_Backup");
+  const dataDir = absoluteFromApp(typeof raw.dataDir === "string" ? raw.dataDir : "C:\\NHEC\\Data");
+  const backupDir = absoluteFromApp(typeof raw.backupDir === "string" ? raw.backupDir : "C:\\NHEC\\Backup");
   const logLevel = typeof raw.logLevel === "string" && levels.has(raw.logLevel)
     ? raw.logLevel as AppConfig["logLevel"]
     : "info";

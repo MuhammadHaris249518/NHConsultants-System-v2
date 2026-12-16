@@ -2,8 +2,8 @@
 setlocal
 
 set "APPDIR=C:\NHEC\app"
-set "DATADIR=D:\NHEC_Data"
-set "BACKUPDIR=D:\NHEC_Backup"
+set "DATADIR=C:\NHEC\Data"
+set "BACKUPDIR=C:\NHEC\Backup"
 
 if not exist "%APPDIR%" mkdir "%APPDIR%"
 if not exist "%DATADIR%\db" mkdir "%DATADIR%\db"

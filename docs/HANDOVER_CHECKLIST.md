@@ -8,7 +8,7 @@
 - [ ] `/api/health` reports the delivered version
 - [ ] One test student was added and deleted after the live demo
 - [ ] Test documents and test applications were removed
-- [ ] App-start and manual backups exist in `D:\NHEC_Backup`
+- [ ] App-start and manual backups exist in `C:\NHEC\Backup`
 - [ ] One backup passed `restore-test.ps1`
 - [ ] No remote-access tool or developer account is installed
 - [ ] No outbound network telemetry or update calls are present

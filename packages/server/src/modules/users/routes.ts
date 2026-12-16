@@ -11,6 +11,10 @@ const createUserSchema = z.object({
   role: z.enum(["admin", "member"]),
 });
 
+const assignmentsSchema = z.object({
+  studentIds: z.array(z.number().int().positive()).max(5000),
+}).refine(({ studentIds }) => new Set(studentIds).size === studentIds.length);
+
 export function registerUserRoutes(app: FastifyInstance, db: AppDatabase): void {
   app.addHook("onRequest", async (request, reply) => {
     if (!request.url.startsWith("/api/users")) {
@@ -63,6 +67,87 @@ export function registerUserRoutes(app: FastifyInstance, db: AppDatabase): void 
     return reply.code(201).send({
       user: { id: userId, username, displayName: parsed.data.displayName, role: parsed.data.role, active: true },
     });
+  });
+
+  app.put("/api/users/:id/assignments", async (request, reply) => {
+    const params = z.object({ id: z.coerce.number().int().positive() }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: "Invalid user id" });
+    }
+    const body = assignmentsSchema.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "Invalid student assignments" });
+    }
+
+    const studentIds = body.data.studentIds;
+    const operation = db.transaction(() => {
+      const target = db.prepare("SELECT role, active FROM users WHERE id = ?")
+        .get(params.data.id) as { role: string; active: number } | undefined;
+      if (!target) {
+        return { status: 404 as const, error: "User not found" };
+      }
+      if (target.role !== "member" || target.active !== 1) {
+        return { status: 409 as const, error: "Assignments require an active member account" };
+      }
+
+      const validStudents = studentIds.length === 0
+        ? []
+        : db.prepare(`
+            SELECT id FROM students
+            WHERE deleted_at IS NULL AND id IN (${studentIds.map(() => "?").join(",")})
+          `).all(...studentIds) as Array<{ id: number }>;
+      if (validStudents.length !== studentIds.length) {
+        return { status: 400 as const, error: "One or more students were not found" };
+      }
+
+      const currentAssignments = db.prepare(`
+        SELECT id FROM students
+        WHERE assigned_member = ? AND deleted_at IS NULL
+        ORDER BY id
+      `).all(params.data.id) as Array<{ id: number }>;
+      const previousStudentIds = currentAssignments.map((row) => row.id);
+      const selectedIds = new Set(studentIds);
+
+      const unassign = db.prepare(`
+        UPDATE students
+        SET assigned_member = NULL, version = version + 1, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND assigned_member = ?
+      `);
+      for (const studentId of previousStudentIds) {
+        if (!selectedIds.has(studentId)) {
+          unassign.run(studentId, params.data.id);
+        }
+      }
+
+      const assign = db.prepare(`
+        UPDATE students
+        SET assigned_member = ?, version = version + 1, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND deleted_at IS NULL
+          AND (assigned_member IS NULL OR assigned_member != ?)
+      `);
+      for (const studentId of studentIds) {
+        assign.run(params.data.id, studentId, params.data.id);
+      }
+      return { status: 200 as const, previousStudentIds };
+    })();
+
+    if (operation.status !== 200) {
+      return reply.code(operation.status).send({ error: operation.error });
+    }
+
+    const sessionId = request.cookies.nhec_session;
+    const actor = sessionId ? getSessionUser(db, sessionId) : null;
+    writeAudit(db, {
+      userId: actor?.id,
+      action: "update",
+      entityType: "student_assignment",
+      entityId: String(params.data.id),
+      oldValue: { studentIds: operation.previousStudentIds },
+      newValue: { studentIds },
+      ipAddress: request.ip,
+    });
+
+    return reply.send({ ok: true, assignedStudentIds: studentIds });
   });
 
   app.patch("/api/users/:id", async (request, reply) => {

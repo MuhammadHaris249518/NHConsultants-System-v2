@@ -1117,6 +1117,13 @@ function DashboardPage({ user }: { user: User }): ReactElement {
 
 function UsersPage(): ReactElement {
   const [users, setUsers] = useState<UserRow[]>([]);
+  const [assignmentUser, setAssignmentUser] = useState<UserRow | null>(null);
+  const [assignmentStudents, setAssignmentStudents] = useState<Student[]>([]);
+  const [assignmentStudentIds, setAssignmentStudentIds] = useState<number[]>([]);
+  const [assignmentSearch, setAssignmentSearch] = useState("");
+  const [assignmentLoading, setAssignmentLoading] = useState(false);
+  const [assignmentSaving, setAssignmentSaving] = useState(false);
+  const [assignmentMessage, setAssignmentMessage] = useState("");
   const [error, setError] = useState("");
 
   async function load(): Promise<void> {
@@ -1153,6 +1160,59 @@ function UsersPage(): ReactElement {
     }
   }
 
+  async function manageAssignments(row: UserRow): Promise<void> {
+    setError("");
+    setAssignmentMessage("");
+    setAssignmentUser(row);
+    setAssignmentStudents([]);
+    setAssignmentStudentIds([]);
+    setAssignmentSearch("");
+    setAssignmentLoading(true);
+    const result = await apiRequest<{ students?: Student[]; error?: string }>("/api/students");
+    if (!result.ok || !result.data.students) {
+      setError(result.data.error ?? "Could not load students");
+    } else {
+      setAssignmentStudents(result.data.students);
+      setAssignmentStudentIds(
+        result.data.students.filter((student) => student.assignedMember === row.id).map((student) => student.id),
+      );
+    }
+    setAssignmentLoading(false);
+  }
+
+  async function saveAssignments(): Promise<void> {
+    if (!assignmentUser) return;
+    setError("");
+    setAssignmentMessage("");
+    setAssignmentSaving(true);
+    const result = await apiRequest<{ error?: string }>(`/api/users/${assignmentUser.id}/assignments`, {
+      method: "PUT",
+      body: JSON.stringify({ studentIds: assignmentStudentIds }),
+    });
+    if (!result.ok) {
+      setError(result.data.error ?? "Could not save student assignments");
+    } else {
+      const selectedIds = new Set(assignmentStudentIds);
+      setAssignmentStudents((current) => current.map((student) => {
+        if (selectedIds.has(student.id)) {
+          return { ...student, assignedMember: assignmentUser.id };
+        }
+        if (student.assignedMember === assignmentUser.id) {
+          return { ...student, assignedMember: null };
+        }
+        return student;
+      }));
+      setAssignmentMessage("Student assignments saved.");
+    }
+    setAssignmentSaving(false);
+  }
+
+  const search = assignmentSearch.trim().toLowerCase();
+  const filteredAssignmentStudents = assignmentStudents.filter((student) => {
+    const name = typeof student.data.full_name === "string" ? student.data.full_name : "";
+    return !search || `${student.refNo} ${name}`.toLowerCase().includes(search);
+  });
+
   return (
     <section className="content">
       <h1>User management</h1>
@@ -1165,16 +1225,91 @@ function UsersPage(): ReactElement {
         <button type="submit">Create user</button>
       </form>
       <table>
-        <thead><tr><th>Username</th><th>Display name</th><th>Role</th><th>Active</th></tr></thead>
+        <thead><tr><th>Username</th><th>Display name</th><th>Role</th><th>Active</th><th>Students</th></tr></thead>
         <tbody>
           {users.map((row) => (
             <tr key={row.id}>
               <td>{row.username}</td><td>{row.displayName}</td><td>{row.role}</td>
               <td>{row.active === 1 || row.active === true ? "Yes" : "No"}</td>
+              <td>{row.role === "member" && (row.active === 1 || row.active === true)
+                ? (
+                  <button
+                    className="assignment-action"
+                    type="button"
+                    onClick={() => void manageAssignments(row)}
+                    disabled={assignmentLoading || assignmentSaving}
+                  >
+                    Manage students
+                  </button>
+                )
+                : "—"}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {assignmentUser && (
+        <section className="assignment-panel">
+          <div className="assignment-heading">
+            <div>
+              <h2>Students assigned to {assignmentUser.displayName}</h2>
+              <p>Select students to assign them here. Selecting a student assigned to someone else will transfer them.</p>
+            </div>
+            <button
+              className="assignment-action"
+              type="button"
+              onClick={() => setAssignmentUser(null)}
+              disabled={assignmentSaving}
+            >
+              Close
+            </button>
+          </div>
+          <input
+            aria-label="Search students"
+            placeholder="Search by name or reference number"
+            value={assignmentSearch}
+            onChange={(event) => setAssignmentSearch(event.currentTarget.value)}
+          />
+          {error && <p className="error">{error}</p>}
+          {assignmentLoading
+            ? <p>Loading students...</p>
+            : (
+              <>
+                <p>{assignmentStudentIds.length} selected</p>
+                <div className="assignment-list">
+                  {filteredAssignmentStudents.map((student) => {
+                    const name = typeof student.data.full_name === "string" ? student.data.full_name : "Unnamed student";
+                    const currentAssignee = users.find((userRow) => userRow.id === student.assignedMember);
+                    return (
+                      <label className="assignment-row" key={student.id}>
+                        <input
+                          type="checkbox"
+                          checked={assignmentStudentIds.includes(student.id)}
+                          disabled={assignmentSaving}
+                          onChange={(event) => {
+                            const checked = event.currentTarget.checked;
+                            setAssignmentStudentIds((current) => checked
+                              ? [...current, student.id]
+                              : current.filter((id) => id !== student.id));
+                            setAssignmentMessage("");
+                          }}
+                        />
+                        <span><strong>{name}</strong><small>{student.refNo}</small></span>
+                        <span>Currently assigned: {currentAssignee?.displayName ?? "Unassigned"}</span>
+                      </label>
+                    );
+                  })}
+                  {filteredAssignmentStudents.length === 0 && <p>No students match this search.</p>}
+                </div>
+                <div className="assignment-actions">
+                  <button type="button" onClick={() => void saveAssignments()} disabled={assignmentSaving || assignmentLoading}>
+                    {assignmentSaving ? "Saving..." : "Save assignments"}
+                  </button>
+                </div>
+                {assignmentMessage && <p role="status">{assignmentMessage}</p>}
+              </>
+            )}
+        </section>
+      )}
     </section>
   );
 }

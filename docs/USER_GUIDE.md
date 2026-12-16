@@ -8,6 +8,14 @@ Open `http://localhost:4780` in Chrome or Edge. The service starts automatically
 
 The first person must create the initial administrator account using the first-run setup screen. Use a strong password of at least 12 characters. No default account is included.
 
+## User assignments
+
+- Administrators can create member accounts from **Users**.
+- Select **Manage students** beside an active member to review student assignments.
+- Check students and select **Save assignments**. Selecting a student assigned to another member transfers that student.
+- Uncheck a student's box and save to unassign the student; this does not delete the student record.
+- Assignments are for administration and tracking. They do not currently limit which student records members can access.
+
 ## Students
 
 - Use **Students** to create Bachelor/Diploma or Master/PhD profiles.
@@ -21,7 +29,7 @@ The first person must create the initial administrator account using the first-r
 - Upload files in the selected student's document panel.
 - Tag a document by its document type.
 - If a replacement is uploaded, the earlier file remains as a version.
-- Files copied directly into `D:\NHEC_Data\students` are detected by the folder watcher.
+- Files copied directly into `C:\NHEC\Data\students` are detected by the folder watcher.
 - Use **Refresh documents** if a file was copied while the app was unavailable.
 
 ## Applications
@@ -52,4 +60,4 @@ The first person must create the initial administrator account using the first-r
 ## Backup
 
 - The app creates an app-start backup and a backup on the first write of each day.
-- **Backup now** creates an additional backup in `D:\NHEC_Backup`.
+- **Backup now** creates an additional backup in `C:\NHEC\Backup`.

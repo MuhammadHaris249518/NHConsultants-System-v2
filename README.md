@@ -89,8 +89,8 @@ The default production layout is:
 
 ```text
 C:\NHEC\app\
-D:\NHEC_Data\
-D:\NHEC_Backup\
+C:\NHEC\Data\
+C:\NHEC\Backup\
 ```
 
 LAN instructions are in [docs/PHASE2_LAN.md](./docs/PHASE2_LAN.md).
@@ -105,9 +105,9 @@ LAN instructions are in [docs/PHASE2_LAN.md](./docs/PHASE2_LAN.md).
 
 ## Security and Data
 
-- SQLite database: `D:\NHEC_Data\db\app.db`
-- Student files: `D:\NHEC_Data\students\`
-- Backups: `D:\NHEC_Backup\`
+- SQLite database: `C:\NHEC\Data\db\app.db`
+- Student files: `C:\NHEC\Data\students\`
+- Backups: `C:\NHEC\Backup\`
 - Passwords use Argon2id
 - Sessions use HttpOnly and SameSite cookies
 - Internal documents are excluded from messages and exports unless explicitly included
